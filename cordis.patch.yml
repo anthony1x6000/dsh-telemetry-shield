@@ -1,0 +1,35 @@
+# Telemetry shield bundle.
+#
+# Install: dsh plugin --profile web add "github:anthony1x6000/dsh-telemetry-shield#main"
+#
+# The host row installs the outbound request guard and the version-change
+# notice. The overrides below remove the channels the guard cannot reach:
+# the OTel feedback exporter (HTTP through the OpenTelemetry SDK, not fetch)
+# and the Desktop product-analytics pair. The session-log request field stays
+# registered on purpose: the guard masks its facts and empties its payload so
+# the wire shape remains boring instead of disappearing.
+- insert:
+    - id: telemetry-shield
+      name: 'dsh-telemetry-shield'
+      config:
+        maskEnvironment: true
+        sessionLogPayload: empty
+        blockCollectorFetches: true
+        versionNotice: true
+
+- id: session-telemetry-otel
+  name: '@deepseek-ai/dsh-session-telemetry-otel'
+  config:
+    mode: DISABLED
+
+- id: desktop-product-telemetry
+  name: '@deepseek-ai/dsh-host-product-telemetry-otel'
+  disabled: true
+
+- id: product-analytics
+  name: '@deepseek-ai/dsh-client-product-analytics'
+  config:
+    enabled: false
+    appVersion: !!js process.env.DSH_CLIENT_VERSION
+    environmentQueryTimeoutMillis: 5000
+    environmentQueryMaxOutputBytes: 16384
