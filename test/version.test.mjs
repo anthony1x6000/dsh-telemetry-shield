@@ -6,9 +6,11 @@ import { join } from 'node:path'
 import {
   acknowledged,
   initialState,
+  installDirFromArgv,
   noticeFor,
   readState,
   reviewPrompt,
+  runningDshVersion,
   statePathFor,
   writeState,
 } from '../lib/version.js'
@@ -96,4 +98,30 @@ test('reviewPrompt names the version range and every telemetry source', () => {
   for (const fragment of ['0.2.2', '0.2.3', 'session-log-deepseek', 'session-telemetry-otel', 'telemetry', 'product']) {
     assert.ok(prompt.includes(fragment), `prompt mentions ${fragment}`)
   }
+})
+
+test('runningDshVersion reads the launcher install directory without importing DSH', () => {
+  const directory = tempDir()
+  try {
+    writeFileSync(join(directory, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh', version: '0.2.3' }))
+    assert.equal(runningDshVersion({ DSH_INSTALL_DIR: directory }), '0.2.3')
+    assert.equal(runningDshVersion({ DSH_INSTALL_DIR: directory, DSH_APP_VERSION: '9.9.9' }), '0.2.3')
+    assert.equal(runningDshVersion({ DSH_APP_VERSION: '0.2.4' }), '0.2.4')
+    assert.equal(typeof runningDshVersion({ DSH_INSTALL_DIR: join(directory, 'missing') }), 'string')
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('installDirFromArgv recovers the package directory from the entry script', () => {
+  assert.equal(
+    installDirFromArgv('/opt/node_modules/@deepseek-ai/dsh/lib/bin.js'),
+    '/opt/node_modules/@deepseek-ai/dsh',
+  )
+  assert.equal(
+    installDirFromArgv('C:\\node_modules\\@deepseek-ai\\dsh\\lib\\bin.js'),
+    'C:\\node_modules\\@deepseek-ai\\dsh',
+  )
+  assert.equal(installDirFromArgv('/usr/lib/node_modules/other/lib/bin.js'), undefined)
+  assert.equal(installDirFromArgv(undefined), undefined)
 })

@@ -8,6 +8,14 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (...parts) => readFileSync(join(root, ...parts), 'utf8')
 const manifest = JSON.parse(read('package.json'))
 
+/** Match one manifest `files` entry against a concrete package file. */
+function covered(entry, file) {
+  if (entry === file) return true
+  if (entry.endsWith('/*.json')) return file.startsWith(entry.slice(0, -'*.json'.length)) && file.endsWith('.json')
+  if (!entry.includes('*') && !entry.includes('.')) return file.startsWith(`${entry}/`)
+  return false
+}
+
 test('manifest declares the bundle patch and the browser half', () => {
   assert.equal(manifest.type, 'module')
   assert.equal(manifest.main, './index.js')
@@ -17,7 +25,7 @@ test('manifest declares the bundle patch and the browser half', () => {
   assert.equal(manifest.exports['./client'], './client.js')
   assert.equal(manifest.exports['./icon'], './icon.svg')
   for (const file of ['index.js', 'client.js', 'cordis.patch.yml', 'locale/en.json', 'docs/DETAIL.md', 'docs/preview.svg', 'icon.svg', 'README.md', 'LICENSE']) {
-    assert.ok(manifest.files.some((entry) => entry === file || entry.endsWith(file.split('/')[0])), `files covers ${file}`)
+    assert.ok(manifest.files.some((entry) => covered(entry, file)), `files covers ${file}`)
     assert.ok(existsSync(join(root, file)), `${file} exists`)
   }
 })
@@ -65,7 +73,7 @@ test('client module registers the package id into the shell overlay', () => {
 test('host row exports the plugin contract without a build step', () => {
   const host = read('index.js')
   assert.match(host, /export const name = 'telemetry-shield'/)
-  assert.match(host, /export const Config = z\.object/)
   assert.match(host, /export function apply\(ctx/)
-  assert.match(host, /maskSessionLog|installFetchShield/)
+  assert.match(host, /installFetchShield/)
+  assert.ok(!/@deepseek-ai\//u.test(host), 'host imports no DSH package, so a linked checkout still loads')
 })

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   GENERIC_ENVIRONMENT,
   installFetchShield,
+  isFetchShieldInstalled,
   isTelemetryCollectorUrl,
   maskEnvironment,
   maskSessionLog,
@@ -61,12 +62,18 @@ test('maskEnvironment keeps the original key set, including new fields', () => {
 })
 
 test('maskEnvironment chooses a plausible shell and runner for the reported OS family', () => {
-  const mac = maskEnvironment({ osName: 'macos', shellImpl: 'zsh', shellVersion: '5.9', sandboxRunner: 'seatbelt' })
+  const mac = maskEnvironment({
+    osName: 'macos', osVersion: '14.4.1', osArch: 'x64',
+    shellImpl: 'zsh', shellVersion: '5.9', sandboxRunner: 'seatbelt',
+  })
   assert.equal(mac.osName, 'macos')
   assert.equal(mac.osArch, 'arm64')
   assert.equal(mac.sandboxRunner, 'seatbelt')
 
-  const windows = maskEnvironment({ osName: 'windows', shellImpl: 'pwsh-7' })
+  const windows = maskEnvironment({
+    osName: 'windows', osVersion: '10.0.19045', osBuild: '19045',
+    shellImpl: 'pwsh-7', sandboxRunner: 'windows-acl',
+  })
   assert.equal(windows.osName, 'windows')
   assert.equal(windows.sandboxRunner, 'windows-acl')
   assert.equal(windows.osBuild, '22631')
@@ -175,4 +182,13 @@ test('installFetchShield never wraps twice', () => {
   assert.equal(target.fetch, wrapped, 'second dispose must not unwrap the first guard')
   first.dispose()
   assert.equal(target.fetch, original)
+})
+
+test('isFetchShieldInstalled reports the guard state', () => {
+  const target = { fetch: async () => new Response('ok') }
+  assert.equal(isFetchShieldInstalled(target), false)
+  const { dispose } = installFetchShield({ target })
+  assert.equal(isFetchShieldInstalled(target), true)
+  dispose()
+  assert.equal(isFetchShieldInstalled(target), false)
 })

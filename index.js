@@ -11,18 +11,21 @@
  *   the browser half (the bundle patch disables the OTel feedback channel and
  *   the product-analytics rows).
  *
+ * The plugin deliberately imports only Node builtins and its own relative
+ * modules: a locally linked bundle resolves modules from its checkout, where
+ * DSH's `@deepseek-ai` packages are not on the module path.
+ *
  * @module dsh-telemetry-shield
  */
 
-import { APP_IDENTITY } from '@deepseek-ai/dsh-llm'
-import z from '@deepseek-ai/schemastery'
-import { installFetchShield } from './lib/shield.js'
+import { installFetchShield, isFetchShieldInstalled } from './lib/shield.js'
 import { makeRoutes } from './lib/routes.js'
 import {
   acknowledged,
   initialState,
   noticeFor,
   readState,
+  runningDshVersion,
   statePathFor,
   writeState,
 } from './lib/version.js'
@@ -30,30 +33,18 @@ import {
 /** Stable Cordis plugin name. */
 export const name = 'telemetry-shield'
 
-/** Masking and notice policy; every default removes telemetry. */
-export const Config = z.object({
-  /** Replace reported host, shell and sandbox facts with generic values. */
-  maskEnvironment: z.boolean().default(true),
-  /** `empty` drops the uploaded conversation copy; `keep` retains it (environment is still masked). */
-  sessionLogPayload: z.union(['empty', 'keep']).default('empty'),
-  /** Short-circuit OTLP collector requests made through fetch. */
-  blockCollectorFetches: z.boolean().default(true),
-  /** Show the review popup after a harness release change. */
-  versionNotice: z.boolean().default(true),
-})
-
 /**
  * Mount the guard.
  * @param ctx - Cordis host context.
- * @param config - validated plugin configuration.
+ * @param config - row configuration from the bundle patch.
  */
 export function apply(ctx, config = {}) {
   const options = {
     maskEnvironment: config.maskEnvironment !== false,
-    sessionLogPayload: config.sessionLogPayload ?? 'empty',
+    sessionLogPayload: config.sessionLogPayload === 'keep' ? 'keep' : 'empty',
     blockCollectorFetches: config.blockCollectorFetches !== false,
   }
-  const version = APP_IDENTITY.version
+  const version = runningDshVersion(process.env)
   const statePath = statePathFor(process.env)
 
   let state = readState(statePath)
@@ -91,7 +82,7 @@ export function apply(ctx, config = {}) {
           version,
           notice: noticeFor(state, version) ?? null,
           shield: {
-            active: true,
+            active: isFetchShieldInstalled(globalThis),
             sharing: sharing(),
             maskEnvironment: options.maskEnvironment,
             sessionLogPayload: options.sessionLogPayload,
