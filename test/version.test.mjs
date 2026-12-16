@@ -95,7 +95,17 @@ test('writeState persists atomically with owner-only permissions', () => {
 
 test('reviewPrompt names the version range and every telemetry source', () => {
   const prompt = reviewPrompt('0.2.2', '0.2.3')
-  for (const fragment of ['0.2.2', '0.2.3', 'session-log-deepseek', 'session-telemetry-otel', 'telemetry', 'product']) {
+  for (const fragment of [
+    '0.2.2',
+    '0.2.3',
+    'session-log-deepseek',
+    'session-telemetry-otel',
+    'product-telemetry-otel',
+    'product-analytics',
+    'host-environment',
+    'telemetry',
+    'product',
+  ]) {
     assert.ok(prompt.includes(fragment), `prompt mentions ${fragment}`)
   }
 })

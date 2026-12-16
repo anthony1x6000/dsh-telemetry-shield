@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Telemetry shield",
-    "description": "Removes DeepSeek Harness telemetry: masks the session-log environment facts, drops the uploaded conversation copy, disables the OTel feedback channel and product analytics, and shows a review prompt after every DSH update.",
+    "description": "Removes DeepSeek Harness telemetry: masks the session-log environment facts, drops the uploaded conversation copy, disables the OTel feedback channel and Desktop/Web product analytics, and shows a review prompt after every DSH update.",
     "detail": "docs/DETAIL.md"
   }
 }

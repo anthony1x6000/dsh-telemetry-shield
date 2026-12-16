@@ -5,7 +5,9 @@
 # The host row installs the outbound request guard and the version-change
 # notice. The overrides below remove the channels the guard cannot reach:
 # the OTel feedback exporter (HTTP through the OpenTelemetry SDK, not fetch)
-# and the Desktop product-analytics pair. The session-log request field stays
+# and the product-analytics pair. Since DSH 0.3.0 the Web profile mounts the
+# product-analytics pair too (client_type=web); disabling both rows covers
+# every profile that mounts them. The session-log request field stays
 # registered on purpose: the guard masks its facts and empties its payload so
 # the wire shape remains boring instead of disappearing.
 - insert:
@@ -28,8 +30,4 @@
 
 - id: product-analytics
   name: '@deepseek-ai/dsh-client-product-analytics'
-  config:
-    enabled: false
-    appVersion: !!js process.env.DSH_CLIENT_VERSION
-    environmentQueryTimeoutMillis: 5000
-    environmentQueryMaxOutputBytes: 16384
+  disabled: true
