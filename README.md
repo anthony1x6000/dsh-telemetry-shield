@@ -1,6 +1,6 @@
 # dsh-telemetry-shield
 
-Privacy plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). It removes the telemetry DSH reports about your machine and your conversation, and it asks for a security review after every DSH update.
+Privacy plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). It removes the telemetry DSH reports about your machine and your conversation on every profile, and it asks for a security review after every DSH update.
 
 ## What it removes
 
@@ -10,7 +10,7 @@ Privacy plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-ha
 | `dsh_session_log.events` (a second copy of the conversation) | Emptied. `throughSeq` is rewound to `afterSeq`, so the envelope stays consistent and the request keeps its shape. |
 | `dsh_session_log.session.cwd` | Replaced with `/workspace`. |
 | OpenTelemetry feedback uploads (`session-telemetry-otel`) | The bundle patch sets `mode: DISABLED`. No reporter, queue or transport is constructed; feedback stays local. |
-| Desktop product analytics (`client-product-analytics`, `host-product-telemetry-otel`) | The bundle patch disables both rows where the Desktop composition declares them. |
+| Product analytics on Desktop and Web (`client-product-analytics`, `host-product-telemetry-otel`) | The bundle patch disables both rows on every profile. Since DSH 0.3.0 Web profiles also mount them by default; the events cover interaction and session-compaction, host environment facts, available `device_id`/`user_id`, `client_type=web`, session/message IDs, and model or plugin names, exported through the existing OTLP collector. No prompt or response text is reported. |
 | Fetch-based OTLP collector requests | Short-circuited with a synthetic `200` before they reach the network. |
 
 The plugin does not change your prompt, the `User-Agent`, account or session headers, or provider URLs. The model request itself keeps working normally.
@@ -31,6 +31,18 @@ dsh plugin --profile web add "github:anthony1x6000/dsh-telemetry-shield#main"
 ```
 
 Or install a local checkout from **Settings → Plugins → Add plugin** / `plugin_manager`. Restart DSH if the plugin manager reports that the config patch needs a restart; the OpenTelemetry row is patched at load time.
+
+## Harden before updating DSH
+
+The bundle patch is applied when DSH loads the profile. A plugin that is broken or not yet reinstalled after an update cannot protect the new release by itself, so also set the launcher-level opt-out in the service environment before upgrading:
+
+```ini
+# ~/.config/systemd/user/dsh-web.service.d/telemetry.conf
+[Service]
+Environment=DSH_TELEMETRY_DISABLED=1
+```
+
+Any non-empty `DSH_TELEMETRY_DISABLED` value opts the process out of both Session feedback uploads and product analytics. Alternatives are `DSH_TELEMETRY_MODE=FEEDBACK_ONLY` (keeps explicit-feedback Session uploads, turns product analytics off) and `DSH_TELEMETRY_MODE=DISABLED` (turns both off). In DSH releases with Web product analytics the unset default is `FEEDBACK,PRODUCT`; other accepted values are `FEEDBACK` and `PRODUCT`. Run `systemctl --user daemon-reload` and restart the service after adding the drop-in. This switch is independent of the plugin and stays effective across DSH updates.
 
 ## Configuration
 
@@ -68,13 +80,13 @@ Useful files:
 - `lib/routes.js` — `/api/telemetry-shield/status` and `/ack`.
 - `index.js` — Cordis host plugin.
 - `client.js` — `shell.overlay` modal.
-- `cordis.patch.yml` — row insertion plus the OTel/product-analytics overrides.
+- `cordis.patch.yml` — row insertion plus the OTel and Desktop/Web product-analytics row disables.
 
 ## Limitations
 
-- The fetch guard sees requests made through the global `fetch`. The OpenTelemetry exporter uses the SDK's HTTP transport, which is why the bundle patch disables it at the source instead of relying on the guard.
+- The fetch guard sees requests made through the global `fetch`. The OpenTelemetry feedback and product-analytics exporters use the SDK's HTTP transport, which is why the bundle patch disables their composition rows at the source instead of relying on the guard.
 - The session-log field is kept, not removed, by design. Turn it off entirely in **Settings → General → Upload Session Log** if you prefer the missing-field shape.
-- A release that adds a new telemetry channel or a new transport is exactly what the update popup is for. Until the shield is reviewed, unknown fields are neutralised generically, but a new channel could still need a code change.
+- A release that adds a new telemetry channel, renames the product-analytics rows, or adds a new transport is exactly what the update popup is for. Until the shield is reviewed, unknown fields are neutralised generically, but a new channel could still need a code change; keep the environment opt-out above set while upgrading.
 - `User-Agent` and the harness account/session headers are untouched; masking those would change request behaviour without removing the conversation upload.
 
 ## License

@@ -1,6 +1,6 @@
 {
   "name": "dsh-telemetry-shield",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Removes DeepSeek Harness telemetry: masks session-log environment facts, drops the uploaded conversation copy, disables the OTel feedback channel and product analytics, and prompts a telemetry review after every DSH update",
   "keywords": [
     "deepseek-harness",

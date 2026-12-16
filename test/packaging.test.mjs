@@ -35,8 +35,24 @@ test('bundle patch inserts the row and disables every reachable telemetry channe
   assert.match(patch, /id: telemetry-shield\s*\n\s*name: 'dsh-telemetry-shield'/)
   assert.match(patch, /id: session-telemetry-otel[\s\S]*?mode: DISABLED/)
   assert.match(patch, /id: desktop-product-telemetry[\s\S]*?disabled: true/)
-  assert.match(patch, /id: product-analytics[\s\S]*?enabled: false/)
+  assert.match(patch, /id: product-analytics[\s\S]*?disabled: true/)
+  assert.doesNotMatch(patch, /profileContext/, 'product analytics is disabled on every profile, not only Desktop')
   assert.match(patch, /sessionLogPayload: empty/)
+})
+
+test('README documents the launcher opt-out and the Web product-analytics fields', () => {
+  const readme = read('README.md')
+  for (const fragment of [
+    'DSH_TELEMETRY_DISABLED',
+    'DSH_TELEMETRY_MODE',
+    'FEEDBACK_ONLY',
+    'client_type=web',
+    'device_id',
+    'user_id',
+    'session-compaction',
+  ]) {
+    assert.ok(readme.includes(fragment), `README mentions ${fragment}`)
+  }
 })
 
 test('locale metadata and detail document are complete', () => {
