@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { makeRoutes } from '../lib/routes.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (...parts) => readFileSync(join(root, ...parts), 'utf8')
@@ -92,4 +93,21 @@ test('host row exports the plugin contract without a build step', () => {
   assert.match(host, /export function apply\(ctx/)
   assert.match(host, /installFetchShield/)
   assert.ok(!/@deepseek-ai\//u.test(host), 'host imports no DSH package, so a linked checkout still loads')
+})
+
+test('version routes opt out of default authentication; handlers keep the same-origin fence', () => {
+  const routes = makeRoutes({ status: () => ({}), acknowledge: () => ({ ok: true }) })
+  assert.equal(routes.length, 2)
+  assert.deepEqual(routes.map((route) => route.path), [
+    '/api/telemetry-shield/status',
+    '/api/telemetry-shield/ack',
+  ])
+  for (const route of routes) {
+    assert.equal(route.auth, 'anonymous', `${route.path} must be admitted anonymously so its handler owns the same-origin fence`)
+  }
+})
+
+test('manifest requires the 0.3 DSH engine and the matching Node range', () => {
+  assert.equal(manifest.engines.dsh, '^0.3.0-rc.2')
+  assert.equal(manifest.engines.node, '^24.22.3 || >=26.13.1')
 })
